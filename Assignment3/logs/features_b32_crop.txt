@@ -1,0 +1,2 @@
+Loading weights:   0%|          | 0/398 [00:00<?, ?it/s]Loading weights: 100%|██████████| 398/398 [00:00<00:00, 35423.51it/s]
+images 17661 | image encoding 361.3 s | /home/quynh/quynh/dl/dl-co3133/data/aokvqa/features_crop

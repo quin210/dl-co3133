@@ -1,0 +1,4 @@
+Loading weights:   0%|          | 0/590 [00:00<?, ?it/s]Loading weights: 100%|██████████| 590/590 [00:00<00:00, 8118.28it/s]
+questions 18201 | images 17661 | max tokens 51
+image encoding 1334.5 s | text encoding 552.2 s | device cuda
+done

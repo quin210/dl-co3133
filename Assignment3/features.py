@@ -1,3 +1,4 @@
+import argparse
 from io import BytesIO
 from pathlib import Path
 import time
@@ -10,28 +11,42 @@ from transformers import CLIPModel, CLIPTokenizer
 
 from data_loader import MEAN, STD, SIZE, make_split, read_aokvqa
 
-CLIP = "openai/clip-vit-base-patch32"
-OUT = Path(__file__).resolve().parent.parent / "data" / "aokvqa" / "features"
+ENCODERS = {"b32": "openai/clip-vit-base-patch32", "l14": "openai/clip-vit-large-patch14"}
+FEATURES = Path(__file__).resolve().parent.parent / "data" / "aokvqa"
 DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 BATCH = 128
 
-def image_tensor(image_bytes):
-    # same preprocessing as the data loader: resize to 224 x 224, CLIP normalisation
-    image = Image.open(BytesIO(image_bytes)).convert("RGB").resize((SIZE, SIZE), Image.BICUBIC)
+def feature_dir(encoder="b32", crop=False):
+    # the main runs use "features"; other encoders or the centre crop get their own folder
+    name = "features" + ("" if encoder == "b32" else "_" + encoder) + ("_crop" if crop else "")
+    return FEATURES / name
+
+def image_tensor(image_bytes, crop=False):
+    image = Image.open(BytesIO(image_bytes)).convert("RGB")
+    if crop:
+        # CLIP's own preprocessing: shorter side to 224, then the centre 224 x 224 (keeps the aspect ratio)
+        scale = SIZE / min(image.size)
+        image = image.resize((max(SIZE, round(image.width * scale)), max(SIZE, round(image.height * scale))), Image.BICUBIC)
+        left, top = (image.width - SIZE) // 2, (image.height - SIZE) // 2
+        image = image.crop((left, top, left + SIZE, top + SIZE))
+    else:
+        # same preprocessing as the data loader: squeeze to 224 x 224
+        image = image.resize((SIZE, SIZE), Image.BICUBIC)
     x = torch.from_numpy(np.asarray(image).copy()).permute(2, 0, 1).float() / 255
     return (x - torch.tensor(MEAN).view(3, 1, 1)) / torch.tensor(STD).view(3, 1, 1)
 
 @torch.inference_mode()
-def encode_images(model, images):
-    # global vector (512), last tokens (50 x 768) and the input of the last layer (for the fine-tune ablation)
+def encode_images(model, images, crop=False, keep_before_last=True):
+    # global vector, last tokens and (only for the fine-tune ablation) the input of the last layer
     glob, tokens, before_last = [], [], []
     for start in range(0, len(images), BATCH):
-        x = torch.stack([image_tensor(b) for b in images[start:start + BATCH]]).to(DEVICE)
-        out = model.vision_model(pixel_values=x, output_hidden_states=True)
+        x = torch.stack([image_tensor(b, crop) for b in images[start:start + BATCH]]).to(DEVICE)
+        out = model.vision_model(pixel_values=x, output_hidden_states=keep_before_last)
         glob.append(model.visual_projection(out.pooler_output).half().cpu())
         tokens.append(out.last_hidden_state.half().cpu())
-        before_last.append(out.hidden_states[-2].half().cpu())
-    return torch.cat(glob), torch.cat(tokens), torch.cat(before_last)
+        if keep_before_last:
+            before_last.append(out.hidden_states[-2].half().cpu())
+    return torch.cat(glob), torch.cat(tokens), torch.cat(before_last) if keep_before_last else None
 
 @torch.inference_mode()
 def encode_texts(model, tokenizer, texts, max_len):
@@ -47,7 +62,13 @@ def encode_texts(model, tokenizer, texts, max_len):
     return torch.cat(glob), torch.cat(tokens), torch.cat(masks)
 
 def main():
+    parser = argparse.ArgumentParser(description="Cache frozen CLIP features for Assignment 3")
+    parser.add_argument("--encoder", choices=list(ENCODERS), default="b32")
+    parser.add_argument("--crop", action="store_true", help="centre crop instead of squeezing to 224 x 224")
+    args = parser.parse_args()
+    OUT = feature_dir(args.encoder, args.crop)
     OUT.mkdir(parents=True, exist_ok=True)
+    CLIP = ENCODERS[args.encoder]
     df = read_aokvqa()
     manifest = make_split(df)
     df = df.merge(manifest[["question_id", "split"]], on="question_id")
@@ -58,8 +79,18 @@ def main():
     keys = list(dict.fromkeys(df["image_key"]))
     first = df.drop_duplicates("image_key").set_index("image_key")
     start = time.perf_counter()
-    v, v_tokens, v_before = encode_images(model, [first.loc[k, "image"] for k in keys])
+    # the last-block input is only needed for the fine-tune ablation, which uses the main B/32 features
+    keep = args.encoder == "b32" and not args.crop
+    v, v_tokens, v_before = encode_images(model, [first.loc[k, "image"] for k in keys], args.crop, keep)
     image_seconds = time.perf_counter() - start
+    if args.crop:
+        # the text is the same as without the crop, so reuse those files
+        torch.save({"v": v, "v_tokens": v_tokens, "v_before_last": v_before}, OUT / "image.pt")
+        for name in ("meta.pkl", "text.pt"):
+            if not (OUT / name).exists():
+                (OUT / name).symlink_to(feature_dir(args.encoder) / name)
+        print("images %d | image encoding %.1f s | %s" % (len(keys), image_seconds, OUT))
+        return
 
     questions = list(df["question"])
     choices = [list(c) for c in df["choices"]]

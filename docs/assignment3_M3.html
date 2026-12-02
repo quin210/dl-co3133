@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Assignment 3 · M3 Final · G-02 · CO3133</title>
-<meta name="description" content="Assignment 3 final report: unimodal baselines, late fusion and cross-attention fusion on A-OKVQA with CLIP ViT-B/32, ablations and error analysis. Class CC01, group G-02, CO3133.">
+<meta name="description" content="Assignment 3 final report: unimodal baselines, late fusion and cross-attention fusion on A-OKVQA with CLIP features, ablations, a follow-up study (encoder, data size, preprocessing, missing modalities, attention, calibration) and error analysis. Class CC01, group G-02, CO3133.">
 <link rel="stylesheet" href="assets/assignment.css?v=3">
 </head>
 <body id="top">
@@ -23,7 +23,7 @@
 <dl class="facts">
 <div><dt>Group</dt><dd>G-02</dd></div>
 <div><dt>Members</dt><dd>Võ Thị Như Quỳnh (2353041)<br>Mai Trung Kiên (2352641)<br>Hứa Tuệ Minh (2450018)</dd></div>
-<div><dt>Instructor</dt><dd>Lê Thành Sách</dd></div>
+<div><dt>Instructor</dt><dd>Dr. Lê Thành Sách</dd></div>
 </dl>
 </header>
 <main id="main">
@@ -32,7 +32,7 @@
 <div class="report-cover" aria-hidden="true"><object class="report-cover-pdf" data="reports/A3_M3.pdf#page=1&amp;view=Fit&amp;toolbar=0&amp;navpanes=0&amp;scrollbar=0" type="application/pdf" tabindex="-1">PDF</object></div>
 <div class="report-preview-copy">
 <h2 class="report-preview-title" id="detailed-report">M3 Final PDF report</h2>
-<p>Professional report - 21 pages</p>
+<p>Professional report - 29 pages</p>
 </div>
 <div class="report-card-actions">
 <a class="report-button report-open" href="reports/A3_M3.pdf" target="_blank" rel="noopener" aria-label="Open PDF in a new tab">Open PDF</a>
@@ -45,7 +45,7 @@
 </object>
 </details>
 </section>
-<p>Source: <a class="source-link" href="https://github.com/quin210/dl-co3133/tree/main/Assignment3">Assignment3/</a> (features.py, models.py, train.py, 02_results.ipynb, configs/a3.yaml). Slides: <a class="source-link" href="reports/A3_M3_slides.pdf">A3_M3_slides.pdf</a>. Checkpoints: rebuilt with the commands in the README (one <code>best.pt</code> per run). YouTube video: pending.</p>
+<p>Source: <a class="source-link" href="https://github.com/quin210/dl-co3133/tree/main/Assignment3">Assignment3/</a> (features.py, models.py, train.py, 02_results.ipynb, 03_analysis.ipynb, configs/a3.yaml). Slides: <a class="source-link" href="https://docs.google.com/presentation/d/15drHgO-FAMFuo9OH5nyxrGAYHh6faYCV/edit?usp=sharing" target="_blank" rel="noopener">Google Slides</a>. Checkpoints: rebuilt with the reproduction commands in Section 2 of the report (one <code>best.pt</code> per run). YouTube video: <a class="source-link" href="https://youtu.be/6ZLcShk94Kk" target="_blank" rel="noopener">https://youtu.be/6ZLcShk94Kk</a>.</p>
 <nav class="page-contents" aria-label="On this page"><span>On this page</span><a href="#detailed-report">Detailed Report</a><a href="#s1">Problem and data description</a><a href="#s2">Methodology</a><a href="#s3">Implementation results</a><a href="#s4">AI Usage Disclosure</a><a href="#references">References</a></nav>
 
 <section id="s1">
@@ -57,7 +57,7 @@
 <h3>Source, version and licence</h3>
 <p>Dataset: A-OKVQA [1], a visual question answering benchmark whose questions need commonsense or world knowledge in addition to what is visible in the image.</p>
 <p><a href="https://huggingface.co/datasets/HuggingFaceM4/A-OKVQA">https://huggingface.co/datasets/HuggingFaceM4/A-OKVQA</a></p>
-<p>Version: Hugging Face revision <code>d1b0efa</code> (<code>d1b0efa3a436e9101dfbde3752db7607da696c35</code>), downloaded on 9 November 2026 with <code>Assignment3/download.py</code>. Parquet files with the JPEG bytes inside, about 1.2 GB in total.</p>
+<p>Version: Hugging Face revision <code>d1b0efa</code> (<code>d1b0efa3a436e9101dfbde3752db7607da696c35</code>), downloaded on 9 November 2026 with <code>Assignment3/download.py</code>. Parquet files with the JPEG bytes inside, 1.3 GB in total (4 files).</p>
 <p>Licence: the A-OKVQA annotations are released by AllenAI under Apache 2.0. The images are COCO 2017 photos [2], which keep their Flickr licences; we use them only for course work.</p>
 <p>How the data was made: crowd workers looked at a COCO image and wrote a question that cannot be answered from the image alone or from knowledge alone. Each question has 4 answer choices, 10 free-form answers from 10 different workers, and 3 short rationales that explain the answer.</p>
 <h3>Task, modalities, input and output</h3>
@@ -81,8 +81,8 @@
 <h3>Proposal and approval status</h3>
 <p>The dataset proposal (A3-M1) was submitted with this protocol. At the time of writing no formal decision had been returned by the instructor. The group checked the proposal against the handbook rules (Section 28: genuine pairs, about 10,000 pairs for VQA, split by entity) and continued with the plan; any later condition from the instructor will be added to the assignment page.</p>
 <h3>Exploratory data analysis</h3>
-<p>Source: <code>Assignment3/01_eda.ipynb</code>.</p>
-<h3>Pair counts and missing modalities</h3>
+<p>Source: <code>Assignment3/01_eda.ipynb</code>. The handbook asks the multimodal EDA to cover pair counts, missing-modality rates, text length and pair quality; the six parts below follow that order and end with a check of how much the text alone can answer.</p>
+<h4>Pair counts and missing modalities</h4>
 <div class="table-scroll"><table class="numeric">
 <caption>Official splits. Images are identified by the MD5 hash of their bytes, because the files have no image id.</caption>
 <thead><tr>
@@ -111,12 +111,12 @@
 <tr><th scope="row">Grayscale images (converted to RGB)</th><td>20 of 17,661</td></tr>
 </tbody></table></div>
 <p>No image or question is missing, so no missing-modality strategy is needed for training. The 44 questions with an empty or repeated choice are kept; they are counted in the error analysis. Section  tests what happens when the image is replaced.</p>
-<h3>Images</h3>
+<h4>Images</h4>
 <figure>
 <img alt="Original image width, height and file size." src="assets/assignment3_M3/image_sizes.png"/>
 <figcaption>Original image width, height and file size.</figcaption></figure>
-<p>The photos are COCO images, mostly 640×480 (4,005) or 640×427 (2,295); the median aspect ratio is 1.33 and the extremes are 0.33 and 4.81. Resizing to 224×224 squeezes a 4:3 photo horizontally by 25%. CLIP's own preprocessing resizes the short side and takes a centre crop instead; we kept the plain resize for all models and list the crop as future work.</p>
-<h3>Text</h3>
+<p>The photos are COCO images, mostly 640×480 (4,005) or 640×427 (2,295); the median aspect ratio is 1.33 and the extremes are 0.33 and 4.81. Resizing to 224×224 squeezes a 4:3 photo horizontally by 25%. CLIP's own preprocessing resizes the short side and takes a centre crop instead; we kept the plain resize for the main models and test the crop in the follow-up study (E8, Section ).</p>
+<h4>Text</h4>
 <figure>
 <img alt="Question length in words." src="assets/assignment3_M3/question_length.png"/>
 <figcaption>Question length in words.</figcaption></figure>
@@ -148,12 +148,12 @@
 <tr><th scope="row">what kind</th><td>526</td><td>2.9%</td></tr>
 </tbody></table></div>
 <p>Questions are short (median 8 words) and every text fits the 77-token limit of the CLIP text encoder. The vocabulary is large (6,508 words in questions, 13,456 in choices) because the topics are open: animals, sports, food, history, brands. 64.5% of the questions start with “what” and 7.7% with “why”. A-OKVQA has no question-type field, so we use the opening words as a rough type in the error analysis.</p>
-<h3>Labels and answer agreement</h3>
+<h4>Labels and answer agreement</h4>
 <figure>
 <img alt="Share of each correct letter." src="assets/assignment3_M3/answer_letters.png"/>
 <figcaption>Share of each correct letter.</figcaption></figure>
 <p>The correct letter is spread evenly: A 24.2%, B 24.8%, C 25.4%, D 25.7% over all labelled questions, so a letter bias cannot help. The correct choice appears among the 10 direct answers for every question, given on average by 3.7 of the 10 workers. Agreement between workers is moderate: the most common direct answer is given by 5.0 workers on average, and by 3 or fewer for 32.4% of the questions. The dataset flags 8.9% of the questions as difficult for direct answering.</p>
-<h3>Pair quality</h3>
+<h4>Pair quality</h4>
 <figure>
 <img alt="Eight random training pairs (seed 42); * marks the correct choice and “Why” is the first rationale." src="assets/assignment3_M3/samples.png"/>
 <figcaption>Eight random training pairs (seed 42); * marks the correct choice and “Why” is the first rationale.</figcaption></figure>
@@ -162,7 +162,7 @@
 <img alt="Four training questions with low agreement among the 10 direct answers (possible noise)." src="assets/assignment3_M3/noisy.png"/>
 <figcaption>Four training questions with low agreement among the 10 direct answers (possible noise).</figcaption></figure>
 <p>Two kinds of low agreement show up. Some questions are vague (who uses this bathtub: adults or children?), so several answers are reasonable. Others need rare knowledge (which player won a 1992 playoff game by sliding home), which many workers did not know. In both cases the multiple-choice label is still one of the direct answers. We keep these questions; Section  compares accuracy on the high- and low-agreement subsets.</p>
-<h3>How much can text alone answer?</h3>
+<h4>How much can text alone answer?</h4>
 <p></p>
 <p>Simple rules that never look at the image, built on our train split and scored on our validation split (1,710 questions):</p>
 <div class="table-scroll"><table class="numeric">
@@ -298,19 +298,28 @@ scores              [B, 4]</code></pre>
 <tr><th scope="row">E3 fusion operation</th><td>The product terms are needed</td><td>LateFusion with and without ⊙</td><td>Same as E1</td></tr>
 <tr><th scope="row">E4 freeze vs fine-tune</th><td>Training the last CLIP block helps</td><td>Last vision block frozen or trained</td><td>Same as E1</td></tr>
 <tr><th scope="row">E5 shuffled images</th><td>The fusion models use the image</td><td>Test images replaced by other images</td><td>Trained checkpoints</td></tr>
+<tr><th scope="row"><em>Follow-up study, added after the first 35 runs to test the explanations in Section </em></th></tr>
+<tr><th scope="row">Choices only</th><td>The question adds little beyond the choices</td><td>ChoiceOnly head on the 4 choice vectors</td><td>Same as E1</td></tr>
+<tr><th scope="row">E6 encoder</th><td>A stronger encoder helps, and makes token-level fusion useful</td><td>CLIP ViT-L/14 features instead of ViT-B/32</td><td>Heads, optimizer, epochs, seeds, split</td></tr>
+<tr><th scope="row">E7 training size</th><td>Cross-attention is limited by the 15k training questions</td><td>25%, 50%, 100% of the training questions (one fixed subset)</td><td>Same as E1</td></tr>
+<tr><th scope="row">E8 preprocessing</th><td>Squeezing the image to 224×224 hurts</td><td>Centre crop (keeps the shape) instead of squeeze</td><td>Same as E1</td></tr>
+<tr><th scope="row">E9 missing modality</th><td>Training with missing modalities makes the model robust to them</td><td>Modality dropout p=0.3; test with image or question removed</td><td>Same as E1</td></tr>
 </tbody></table></div>
 <h3>Reproduction and recorded environment</h3>
 <pre><code>cd Assignment3
 python download.py         # A-OKVQA parquet files, revision d1b0efa
 python data_loader.py      # splits.csv (grouped by image, seed 42)
 python features.py         # CLIP features of 17,661 images and 163,809 texts (one GPU, ~3 min)
-python train.py            # 7 configurations x seeds 42-46 -&gt; outputs/&lt;run&gt;_seed&lt;s&gt;_&lt;time&gt;/
-jupyter nbconvert --to notebook --execute --inplace 02_results.ipynb</code></pre>
+python features.py --crop            # E8: centre-crop image features
+python features.py --encoder l14     # E6: CLIP ViT-L/14 features (~32 min on a shared A40)
+python train.py            # 19 configurations x seeds 42-46 -&gt; outputs/&lt;run&gt;_seed&lt;s&gt;_&lt;time&gt;/
+jupyter nbconvert --to notebook --execute --inplace 02_results.ipynb
+jupyter nbconvert --to notebook --execute --inplace 03_analysis.ipynb</code></pre>
 <p>Each run folder keeps <code>best.pt</code>, <code>metrics.json</code> (settings, commit, environment), <code>history.csv</code> and the test scores. Environment: Python 3.12.16, PyTorch 2.14.0 (CUDA 13.0), <code>transformers</code> 5.22.2, NVIDIA A40.</p>
 </section>
 <section id="s3">
 <h2>Implementation results</h2>
-<p>Source: <code>Assignment3/02_results.ipynb</code>. 7 configurations × seeds 42–46 = 35 runs, each on one NVIDIA A40. Values are mean ± SD over the five seeds unless stated otherwise.</p>
+<p>Source: <code>Assignment3/02_results.ipynb</code> (main runs) and <code>03_analysis.ipynb</code> (follow-up study, Section ). The main study has 7 configurations × seeds 42–46 = 35 runs, each on one NVIDIA A40. Values are mean ± SD over the five seeds unless stated otherwise.</p>
 <h3>Training behaviour</h3>
 <figure>
 <img alt="Validation (solid) and training (dashed) accuracy per epoch, one colour per seed." src="assets/assignment3_M3/learning_curves.png"/>
@@ -418,6 +427,16 @@ jupyter nbconvert --to notebook --execute --inplace 02_results.ipynb</code></pre
 <img alt="Seed 42. Top: the image helps (LateFusion right, TextOnly wrong). Bottom: the image misleads (TextOnly right, LateFusion wrong)." src="assets/assignment3_M3/support_conflict.png"/>
 <figcaption>Seed 42. Top: the image helps (LateFusion right, TextOnly wrong). Bottom: the image misleads (TextOnly right, LateFusion wrong).</figcaption></figure>
 <p>For seed 42 the image helps on 263 test questions and misleads on 101 (Table: 380 questions both right, 401 both wrong). Over the five seeds support is 254–282 and conflict 86–111, about 2.6 support cases for each conflict case. Support cases ask about something clearly visible (a baseball bat, powdered sugar, wild animals). Conflict cases share a pattern: the image contains a plausible but wrong answer. The model picks “left” for a couch on the right (a global vector has no position), “chicken” instead of “carrot” for the food that grows in the ground (both are on the plate), and “judge” for a tennis player near the net.</p>
+<h3>Qualitative results</h3>
+<p></p>
+<figure>
+<img alt="Predictions of the three main models on four test questions (seed 42), one picked at random from each group: the image helps, the image misleads, all models right, all models wrong." src="assets/assignment3_M3/examples_main.png"/>
+<figcaption>Predictions of the three main models on four test questions (seed 42), one picked at random from each group: the image helps, the image misleads, all models right, all models wrong.</figcaption></figure>
+<p>The first question asks for the favourite colour of the person who lives in a bedroom. The text-only model says “red”; the image models see the purple walls and bed cover and answer “purple”. In the second, the image misleads: the donut is shaped like a robot, the text-only model picks “robot”, but both image models pick “bird”. The third (a station) is easy for all models. In the fourth, every model says the vase is made of “glass” instead of “clay”.</p>
+<figure>
+<img alt="Difficult cases (seed 42): two random test questions that LateFusion gets wrong and the best system of the follow-up study (ViT-L/14 LateFusion + zero-shot score, Section ) gets right, and two that both get wrong." src="assets/assignment3_M3/examples_best.png"/>
+<figcaption>Difficult cases (seed 42): two random test questions that LateFusion gets wrong and the best system of the follow-up study (ViT-L/14 LateFusion + zero-shot score, Section ) gets right, and two that both get wrong.</figcaption></figure>
+<p>The best system fixes questions where recognising the place matters: the Chicago bus gives “illinois” instead of “ohio”, and people on a bench in a park are no longer “on a bus”. It still fails when the answer needs reading or counting: the number after the jersey number (10) is “eleven”, and the last word on the sign is “green”. These are the same error groups as in Section .</p>
 <h3>Ablation study</h3>
 <p></p>
 <div class="table-scroll"><table class="numeric">
@@ -462,7 +481,7 @@ jupyter nbconvert --to notebook --execute --inplace 02_results.ipynb</code></pre
 <img alt="The four most confident errors of CrossAttentionFineTune, seed 42 (probability of the wrong choice in brackets)." src="assets/assignment3_M3/confident_errors.png"/>
 <figcaption>The four most confident errors of CrossAttentionFineTune, seed 42 (probability of the wrong choice in brackets).</figcaption></figure>
 <div class="table-scroll"><table class="numeric">
-<caption>Error groups. Frequencies are from the tables above; causes are hypotheses, not tested here.</caption>
+<caption>Error groups. Frequencies are from the tables above; causes are hypotheses. Section  tests three of the ideas (keep the aspect ratio, mix in the zero-shot score, a stronger encoder).</caption>
 <thead><tr>
 <th scope="col"><strong>Error group</strong></th>
 <th scope="col"><strong>Description and frequency</strong></th>
@@ -475,6 +494,173 @@ jupyter nbconvert --to notebook --execute --inplace 02_results.ipynb</code></pre
 <tr><th scope="row">Position</th><td>left / right questions</td><td>No position in global vectors; images are squeezed</td><td>Patch tokens with position; keep aspect ratio</td></tr>
 <tr><th scope="row">Colour</th><td>what color: 75% errors (12 questions)</td><td>Head loses colour detail that zero-shot CLIP keeps</td><td>Mix zero-shot CLIP scores into the head</td></tr>
 <tr><th scope="row">Ambiguous label</th><td>313 low-agreement questions: 54.1% vs 59.8%</td><td>Workers disagree; several answers acceptable</td><td>Report the DA score next to MC accuracy</td></tr>
+</tbody></table></div>
+<h3>Follow-up study: testing the explanations</h3>
+<p></p>
+<p>Source: <code>Assignment3/03_analysis.ipynb</code>. The first 35 runs left open why cross-attention and fine-tuning did not help. Section  gave three possible reasons (data, size, features) and the error analysis gave more. We tested them with 12 new configurations × 5 seeds = 60 runs (same split, same settings, same decision rule) and with checks that need no training. Training times of these runs are not comparable with the first 35 runs: the GPUs were shared with other users and the features were kept in CPU memory.</p>
+<h4>How much do the choices alone tell?</h4>
+<div class="table-scroll"><table class="numeric">
+<caption>The choices alone, with and without the question. Zero-shot rows need no training.</caption>
+<thead><tr>
+<th scope="col"><strong>Model</strong></th>
+<th scope="col"><strong>Inputs</strong></th>
+<th scope="col"><strong>Test accuracy</strong></th>
+</tr></thead><tbody>
+<tr><th scope="row">ChoiceOnly</th><td>the 4 choices</td><td>0.428 ± 0.004</td></tr>
+<tr><th scope="row">TextOnly</th><td>question + choices</td><td>0.433 ± 0.010</td></tr>
+<tr><th scope="row">ImageOnly</th><td>image + choices</td><td>0.572 ± 0.010</td></tr>
+<tr><th scope="row">LateFusion</th><td>image + question + choices</td><td>0.577 ± 0.009</td></tr>
+<tr><th scope="row">Zero-shot CLIP</th><td>image vs “question answer: choice”</td><td>0.536</td></tr>
+<tr><th scope="row">Zero-shot CLIP</th><td>image vs choice only</td><td>0.547</td></tr>
+</tbody></table></div>
+<p>A head that sees only the four choices already reaches 42.8%, 18 points above chance: some answers are more “typical” than others. Adding the question changes this by +0.6 ± 0.9 points (not supported), the same small gain as adding the question to image + choices (+0.5). Zero-shot CLIP is even 1.1 points better <em>without</em> the question in the text. So with CLIP sentence vectors the question carries almost no usable information for this task, both with and without the image. A likely reason is that CLIP's text encoder was trained on short image captions, not on questions, so the question vector says little about which choice is right.</p>
+<h4>E6: a stronger encoder</h4>
+<div class="table-scroll"><table class="numeric">
+<caption>E6: the same heads on CLIP ViT-L/14 features (768-d vectors, 257 image tokens). Paired change in points over the 5 seeds.</caption>
+<thead><tr>
+<th scope="col"><strong>Model</strong></th>
+<th scope="col"><strong>ViT-B/32</strong></th>
+<th scope="col"><strong>ViT-L/14</strong></th>
+<th scope="col"><strong>Paired change</strong></th>
+<th scope="col"><strong>Decision</strong></th>
+</tr></thead><tbody>
+<tr><th scope="row">Zero-shot CLIP</th><td>0.536</td><td>0.605</td><td>+6.9</td><td></td></tr>
+<tr><th scope="row">TextOnly</th><td>0.433 ± 0.010</td><td>0.443 ± 0.006</td><td>+0.9 ± 1.5</td><td>not supported</td></tr>
+<tr><th scope="row">ImageOnly</th><td>0.572 ± 0.010</td><td>0.622 ± 0.008</td><td>+5.0 ± 1.5</td><td>supported</td></tr>
+<tr><th scope="row">LateFusion</th><td>0.577 ± 0.009</td><td>0.631 ± 0.006</td><td>+5.4 ± 0.6</td><td>supported</td></tr>
+<tr><th scope="row">CrossAttention</th><td>0.576 ± 0.007</td><td>0.630 ± 0.007</td><td>+5.4 ± 1.2</td><td>supported</td></tr>
+</tbody></table></div>
+<p>The stronger encoder is the largest single gain in this project: +5.4 points for LateFusion and CrossAttention and +5.0 for ImageOnly, in 5 of 5 seeds; zero-shot CLIP gains 6.9 points. TextOnly barely changes (+0.9, not supported), so the gain comes from the image side. Two things do <em>not</em> change. First, cross-attention is still level with late fusion (-0.1 ± 1.1 points, 3/5 seeds), so better image tokens did not make token-level fusion useful. Second, the question still adds little: L/14 LateFusion is 0.9 ± 1.0 points above L/14 ImageOnly. This passes our seed rule (4/5 seeds) but the bootstrap interval includes zero (Table ), so we count it as a possible small effect.</p>
+<h4>E7: does cross-attention need more data?</h4>
+<figure>
+<img alt="E7: test accuracy against the number of training questions (log scale; error bars: seed SD). The 25% and 50% subsets are fixed, so only the amount of data changes." src="assets/assignment3_M3/data_size.png"/>
+<figcaption>E7: test accuracy against the number of training questions (log scale; error bars: seed SD). The 25% and 50% subsets are fixed, so only the amount of data changes.</figcaption></figure>
+<div class="table-scroll"><table class="numeric">
+<caption>E7: test accuracy by training size.</caption>
+<thead><tr>
+<th scope="col"><strong>Model</strong></th>
+<th scope="col"><strong>25% (3,836)</strong></th>
+<th scope="col"><strong>50% (7,673)</strong></th>
+<th scope="col"><strong>100% (15,346)</strong></th>
+</tr></thead><tbody>
+<tr><th scope="row">LateFusion</th><td>0.496 ± 0.004</td><td>0.544 ± 0.006</td><td>0.577 ± 0.009</td></tr>
+<tr><th scope="row">CrossAttention</th><td>0.485 ± 0.005</td><td>0.538 ± 0.003</td><td>0.576 ± 0.007</td></tr>
+</tbody></table></div>
+<p>More data helps both models a lot: about 4 points for every doubling of the training set, with no sign of a plateau at 15k. If cross-attention were held back by data, its curve should rise faster than late fusion's. It does not: cross-attention is 1.1 points behind at 25%, 0.6 behind at 50% and level at 100%. The gap closes slowly, so cross-attention might pass late fusion with much more data, but our runs do not show it. The explanation “too few questions” is therefore only weakly supported. The steep curves do say that more training data is the cheapest way to improve both models.</p>
+<h4>E8: centre crop instead of squeeze</h4>
+<div class="table-scroll"><table class="numeric">
+<caption>E8: centre crop (CLIP's own preprocessing, keeps the shape) vs squeezing to 224×224.</caption>
+<thead><tr>
+<th scope="col"><strong>Model</strong></th>
+<th scope="col"><strong>Squeeze</strong></th>
+<th scope="col"><strong>Centre crop</strong></th>
+<th scope="col"><strong>Paired change</strong></th>
+<th scope="col"><strong>Seeds better</strong></th>
+<th scope="col"><strong>Decision</strong></th>
+</tr></thead><tbody>
+<tr><th scope="row">ImageOnly</th><td>0.572 ± 0.010</td><td>0.573 ± 0.016</td><td>+0.1 ± 2.1</td><td>4/5</td><td>not supported</td></tr>
+<tr><th scope="row">LateFusion</th><td>0.577 ± 0.009</td><td>0.588 ± 0.008</td><td>+1.1 ± 0.6</td><td>5/5</td><td>supported (small)</td></tr>
+</tbody></table></div>
+<p>For LateFusion the crop is better in all 5 seeds and the gap (1.1 points) is larger than the seed SD, so it passes our rule. It is still small: the bootstrap interval over test questions (Table ) includes zero. ImageOnly does not change on average and one seed got much worse (best epoch 5), so the result is noisy. On the 43 test questions that mention left or right, LateFusion goes from 54.9% to 58.6%, which fits the idea that a squeezed image loses position cues, but 43 questions are too few to be sure.</p>
+<h4>E9: missing modalities</h4>
+<div class="table-scroll"><table class="numeric">
+<caption>E9: test accuracy when a modality is missing (its features set to zero) for every test question. The dropout model was trained with each question losing its image or its question with probability 0.3.</caption>
+<thead><tr>
+<th scope="col"><strong>Model</strong></th>
+<th scope="col"><strong>Full input</strong></th>
+<th scope="col"><strong>Image removed</strong></th>
+<th scope="col"><strong>Question removed</strong></th>
+</tr></thead><tbody>
+<tr><th scope="row">TextOnly</th><td>0.433 ± 0.010</td><td>0.433 ± 0.010</td><td>0.375 ± 0.006</td></tr>
+<tr><th scope="row">ImageOnly</th><td>0.572 ± 0.010</td><td>0.346 ± 0.005</td><td>0.572 ± 0.010</td></tr>
+<tr><th scope="row">LateFusion</th><td>0.577 ± 0.009</td><td>0.361 ± 0.006</td><td>0.556 ± 0.006</td></tr>
+<tr><th scope="row">CrossAttention</th><td>0.576 ± 0.007</td><td>0.343 ± 0.011</td><td>0.560 ± 0.006</td></tr>
+<tr><th scope="row">LateFusion + modality dropout</th><td>0.574 ± 0.008</td><td><strong>0.422</strong> ± 0.015</td><td><strong>0.569</strong> ± 0.008</td></tr>
+</tbody></table></div>
+<p>When the image is missing, LateFusion falls to 36.1%, below ChoiceOnly (42.8%) and below the text-only model. The fusion model has never seen a question without an image, so it cannot fall back on the text. Removing the question costs only 2 points, as expected from the earlier results. Training with modality dropout fixes most of this: without the image the model keeps 42.2% (about the level of the text-only models), without the question 56.9%, and its accuracy with full input does not change (-0.3 points, within one SD). So modality dropout gives robustness to a missing image at no cost.</p>
+<h4>Where does cross-attention look?</h4>
+<figure>
+<img alt="Attention of the correct choice&#x27;s text tokens over the 7×7 image patches (CrossAttention, ViT-B/32, seed 42), for four questions that the model gets right in most seeds." src="assets/assignment3_M3/attention.png"/>
+<figcaption>Attention of the correct choice's text tokens over the 7×7 image patches (CrossAttention, ViT-B/32, seed 42), for four questions that the model gets right in most seeds.</figcaption></figure>
+<div class="table-scroll"><table class="numeric">
+<caption>What the attention depends on.</caption>
+<thead><tr>
+<th scope="col"><strong>Measure (1,145 test questions)</strong></th>
+<th scope="col"><strong>Value</strong></th>
+</tr></thead><tbody>
+<tr><th scope="row">Share of the attention on the class token</th><td>0.223</td></tr>
+<tr><th scope="row">Entropy over the 49 patches (1 = spread evenly)</th><td>0.320</td></tr>
+<tr><th scope="row">Correlation of the maps: correct choice vs wrong choices, same image</th><td>0.999</td></tr>
+<tr><th scope="row">Correlation of the maps: two different images</th><td>0.015</td></tr>
+<tr><th scope="row">Distinct most-attended patches over the test questions</th><td>49 of 49</td></tr>
+</tbody></table></div>
+<p>The attention is focused (low entropy, mostly on a few patches) and it changes from image to image, so it is not stuck on the same patches. But it hardly depends on the text: the four choices of one question look at almost the same patches (correlation 0.999). The branch therefore works as a learned, image-dependent pooling of the patches, not as “find the region that matches this choice”. In the examples the attended patches are sometimes on the person or object (the skiers, the pitcher) and sometimes on background. This explains why cross-attention gives the same accuracy as late fusion: what it adds is another summary of the image, which the global CLIP vector already provides.</p>
+<h4>Adding the zero-shot CLIP score</h4>
+<p>The error analysis suggested that the trained head loses some detail that zero-shot CLIP keeps. A simple test needs no new training: the final score of a choice is the head score plus w times the zero-shot CLIP score (100× cosine of the image and “question answer: choice”). The weight w is chosen on the validation split for each seed from a grid 0, 0.05, …, 2; the test split is used once.</p>
+<div class="table-scroll"><table class="numeric">
+<caption>Head score plus the zero-shot CLIP score, weight chosen on validation.</caption>
+<thead><tr>
+<th scope="col"><strong>Model</strong></th>
+<th scope="col"><strong>Head only</strong></th>
+<th scope="col"><strong>Head + zero-shot</strong></th>
+<th scope="col"><strong>Paired change</strong></th>
+<th scope="col"><strong>Seeds better</strong></th>
+<th scope="col"><strong>Decision</strong></th>
+</tr></thead><tbody>
+<tr><th scope="row">LateFusion</th><td>0.577 ± 0.009</td><td>0.601 ± 0.006</td><td>+2.4 ± 0.8</td><td>5/5</td><td>supported</td></tr>
+<tr><th scope="row">CrossAttention</th><td>0.576 ± 0.007</td><td>0.600 ± 0.006</td><td>+2.4 ± 0.5</td><td>5/5</td><td>supported</td></tr>
+<tr><th scope="row">L/14 LateFusion</th><td>0.631 ± 0.006</td><td>0.645 ± 0.009</td><td>+1.4 ± 0.8</td><td>5/5</td><td>supported</td></tr>
+</tbody></table></div>
+<p>This is the largest gain of any change on ViT-B/32 features and it costs one dot product per choice. The trained head and zero-shot CLIP make different mistakes, so adding them helps. One reason may be that the head was trained on only 15k questions and over-fits (training accuracy 79–96% at the chosen epoch, against 58% on test), while the zero-shot score comes from CLIP's 400M image–text pairs.</p>
+<h4>Are the differences real? Bootstrap over test questions</h4>
+<p>The seed SD measures training noise only. To also see test-set noise we averaged each question's correctness over the 5 seeds and resampled the 1,145 test questions 10,000 times.</p>
+<div class="table-scroll"><table class="numeric">
+<caption>Paired bootstrap over test questions (10,000 resamples).tab:bootstrap</caption>
+<thead><tr>
+<th scope="col"><strong>Comparison</strong></th>
+<th scope="col"><strong>Difference (pt)</strong></th>
+<th scope="col"><strong>95% interval</strong></th>
+<th scope="col"><strong>Excludes 0</strong></th>
+</tr></thead><tbody>
+<tr><th scope="row">LateFusion - TextOnly</th><td>14.36</td><td>[11.76, 16.93]</td><td>yes</td></tr>
+<tr><th scope="row">LateFusion - ImageOnly</th><td>0.47</td><td>[-0.84, 1.78]</td><td>no</td></tr>
+<tr><th scope="row">CrossAttention - LateFusion</th><td>-0.10</td><td>[-1.12, 0.89]</td><td>no</td></tr>
+<tr><th scope="row">TextOnly - ChoiceOnly</th><td>0.56</td><td>[-1.76, 2.92]</td><td>no</td></tr>
+<tr><th scope="row">L/14 LateFusion - B/32 LateFusion</th><td>5.36</td><td>[2.93, 7.69]</td><td>yes</td></tr>
+<tr><th scope="row">L/14 LateFusion - L/14 ImageOnly</th><td>0.87</td><td>[-0.35, 2.10]</td><td>no</td></tr>
+<tr><th scope="row">L/14 CrossAttention - L/14 LateFusion</th><td>-0.09</td><td>[-1.07, 0.86]</td><td>no</td></tr>
+<tr><th scope="row">Crop LateFusion - LateFusion</th><td>1.10</td><td>[-0.37, 2.57]</td><td>no</td></tr>
+</tbody></table></div>
+<p>Only two differences are clear of test-set noise: adding the image (14.4 points) and the stronger encoder (5.4 points). All the small effects (the question, cross-attention, the crop) have intervals that include zero. With 1,145 test questions, a difference has to be about 1.5 points or more before the test set alone can show it. This agrees with the seed-based decisions, except for the crop and the question on L/14, which pass the seed rule but not the bootstrap; we therefore call them small or uncertain.</p>
+<h4>Calibration</h4>
+<div class="table-scroll"><table class="numeric">
+<caption>Expected calibration error (10 bins) on the test split. A positive gap means the model is over-confident.</caption>
+<thead><tr>
+<th scope="col"><strong>Model</strong></th>
+<th scope="col"><strong>ECE</strong></th>
+<th scope="col">Mean confidence - accuracy</th>
+</tr></thead><tbody>
+<tr><th scope="row">TextOnly</th><td>0.163 ± 0.044</td><td>0.163 ± 0.044</td></tr>
+<tr><th scope="row">ImageOnly</th><td>0.059 ± 0.037</td><td>0.057 ± 0.038</td></tr>
+<tr><th scope="row">LateFusion</th><td>0.120 ± 0.045</td><td>0.119 ± 0.046</td></tr>
+<tr><th scope="row">CrossAttention</th><td>0.084 ± 0.036</td><td>0.083 ± 0.035</td></tr>
+<tr><th scope="row">L/14 LateFusion</th><td>0.092 ± 0.036</td><td>0.087 ± 0.040</td></tr>
+</tbody></table></div>
+<p>All models are over-confident: the probability they give to their answer is on average higher than their accuracy, by 6 to 16 points, and almost all of the ECE comes from this gap. TextOnly is the worst (it is sure of answers it cannot check) and ImageOnly the best. The seed SDs are large because the chosen epoch changes from seed to seed, and later epochs are more over-confident: for LateFusion the gap is 0.059 at epoch 12 and 0.174 at epoch 19. ImageOnly stops earliest (epochs 9–14), which explains part of its better calibration. Temperature scaling on the validation split would be a simple fix; we did not try it.</p>
+<h4>Summary of the follow-up study</h4>
+<div class="table-scroll"><table class="numeric">
+<caption>The explanations from the first runs and what the follow-up study found.</caption>
+<thead><tr>
+<th scope="col"><strong>Explanation tested</strong></th>
+<th scope="col"><strong>Result</strong></th>
+</tr></thead><tbody>
+<tr><th scope="row">The question adds little</th><td>Confirmed: +0.6 over the choices alone, +0.5 over image + choices</td></tr>
+<tr><th scope="row">Better image features help</th><td>Confirmed: ViT-L/14 adds 5.4 points to the fusion models; cross-attention is still level with late fusion</td></tr>
+<tr><th scope="row">Cross-attention needs more data</th><td>Weak: both models gain about 4 points per doubling; the gap closes only slowly</td></tr>
+<tr><th scope="row">Squeezing the image hurts</th><td>Small effect: +1.1 for LateFusion, no change for ImageOnly</td></tr>
+<tr><th scope="row">Fusion models break without the image</th><td>Confirmed, and fixed by modality dropout at no cost</td></tr>
+<tr><th scope="row">Cross-attention finds the matching region</th><td>Not supported: the attention depends on the image, not on the choice</td></tr>
+<tr><th scope="row">The head loses what zero-shot CLIP knows</th><td>Supported: adding the zero-shot score gives +2.4 points</td></tr>
 </tbody></table></div>
 <h3>Compute cost</h3>
 <div class="table-scroll"><table class="numeric">
@@ -496,36 +682,34 @@ jupyter nbconvert --to notebook --execute --inplace 02_results.ipynb</code></pre
 <tr><th scope="row">CrossAttentionFineTune</th><td>10.77M</td><td>5.52</td><td>1.84</td><td>0.107</td><td>0.582</td></tr>
 </tbody></table></div>
 <p>The cost is dominated by the frozen CLIP encoders, which every model shares; once the features are cached, a head trains in 6 seconds (LateFusion) to 2 minutes and answers a question in well under 0.1 ms. LateFusion gives the best accuracy per unit of cost; CrossAttention costs 9 times more per epoch for the same accuracy.</p>
+<p>For the follow-up study, the centre-crop image features took 361 s and the ViT-L/14 features 1,335 s for the images and 552 s for the texts (on a GPU shared with other jobs, so slower than the 99 s above). The L/14 features are much larger on disk (9.3 GB of image and 6.0 GB of text features, mostly the 257 image tokens per image). Adding the zero-shot score costs nothing extra: the vectors are already cached.</p>
 <h3>Comparison and discussion</h3>
-<p><strong>Which model is better, and by how much.</strong> All fusion models land at 57.5–58.2% test accuracy, within one seed SD of each other. They are 14 points above text only, 4 points above zero-shot CLIP and 33 points above chance, but only about 0.5 points above the image-only model. The planned improvement (token-level cross-attention) did not beat simple late fusion, and fine-tuning the last CLIP block did not either. The handbook allows this when it is explained; the evidence points to three causes. (1) <em>Data</em>: image–choice matching already solves most questions (ImageOnly 57.2%, zero-shot CLIP 53.6%), so there is little left for the question or for region-level fusion to add. (2) <em>Size</em>: 15k training questions are few for learning attention over image regions; the fine-tuned models overfit within 5 epochs. (3) <em>Features</em>: CLIP was trained to match the pooled class token with text, not the 50 patch tokens, so these tokens may not be well suited to region-level matching.</p>
+<p><strong>Which model is better, and by how much.</strong> In the main study all fusion models land at 57.5–58.2% test accuracy, within one seed SD of each other. They are 14 points above text only, 4 points above zero-shot CLIP and 33 points above chance, but only about 0.5 points above the image-only model. The planned improvement (token-level cross-attention) did not beat simple late fusion, and fine-tuning the last CLIP block did not either. The follow-up study (Section ) tested the explanations we first gave for this:</p>
+<ul><li><em>Data</em>: image–choice matching already solves most questions, and the question adds nothing even without the image (ChoiceOnly 42.8% vs TextOnly 43.3%). Confirmed.</li><li><em>Size</em>: with 25% and 50% of the data both models lose the same amount, so we found no sign that cross-attention is held back more by the 15k questions than late fusion. Weak at best.</li><li><em>Features</em>: the attention of the region branch depends on the image but not on the choice (correlation 0.999 between choices), so the branch does not do region–choice matching. With ViT-L/14 features all image models gain about 5 points, but cross-attention is still level with late fusion. So better tokens alone do not make token-level fusion useful here.</li></ul>
+<p>What did help: a stronger image encoder (+5.4 points), adding the zero-shot CLIP score to the head (+2.4 on B/32, +1.4 on L/14) and, by a small margin, a centre crop (+1.1). The best system, L/14 LateFusion plus the zero-shot score, reaches 64.5% test accuracy, 6.8 points above LateFusion and 6.3 above the best model of the main study. All of these improve the image side; none of them is a new way of fusing.</p>
 <p><strong>Modality interaction.</strong> The image is the main evidence: removing it costs 14.4 points, and a wrong image costs 23–26 points, pulling the model below text-only accuracy. Support cases outnumber conflict cases 2.6 to 1. Conflicts happen when the image contains a plausible wrong answer, which a model that matches choices with the whole image cannot reject.</p>
-<p><strong>What cannot be concluded.</strong> Per-type differences for small groups (12 colour, 32 counting, 70 difficult questions) are within noise. We did not test other encoders, so we cannot say whether a stronger encoder or region features would let token-level fusion help.</p>
+<p><strong>What cannot be concluded.</strong> Per-type differences for small groups (12 colour, 32 counting, 43 left/right, 70 difficult questions) are within noise. The data-size curves were measured up to 15k questions only, so we cannot say whether cross-attention would pass late fusion with much more data. We tested one stronger encoder, not region features from a detector.</p>
 <h3>Limitations and conclusion</h3>
-<p><strong>Limitations.</strong> One frozen encoder (CLIP ViT-B/32) and short training; no search beyond the fixed proposal settings, except the cross-attention design chosen on validation. Images are squeezed to 224×224. The test split is the official validation split (1,145 questions), because the official test labels are not public. Question types come from the first words, not from an official label. The proposal had no formal approval decision when the experiments ran (Section 1).</p>
-<p><strong>Future work.</strong> Region features or an object detector for counting and position, OCR for text in images, the rationales as extra training signal, and a stronger encoder (for example a larger CLIP or a VLM) with the same protocol.</p>
-<p><strong>Answer to the research question.</strong> The image is the modality that matters: it adds 14.4 points over text alone, and replacing it with a wrong image costs 23–26 points. The question adds only 0.5 points once the image and the choices are known. The way the vectors are combined matters more than where: element-wise products add 7.1 points, while token-level cross-attention and fine-tuning the last CLIP block do not improve on late fusion (about 58% test accuracy for all).</p>
+<p><strong>Limitations.</strong> Two frozen encoders (CLIP ViT-B/32, and ViT-L/14 in the follow-up) and short training; no search beyond the fixed proposal settings, except the cross-attention design chosen on validation. The follow-up study was designed after seeing the first results, so it explains them but is not an independent confirmation. The test split is the official validation split (1,145 questions), because the official test labels are not public; the bootstrap intervals show that differences below about 1.5 points cannot be separated from test-set noise. Question types come from the first words, not from an official label. The proposal had no formal approval decision when the experiments ran (Section 1).</p>
+<p><strong>Future work.</strong> More training data (the E7 curves have not flattened), region features or an object detector for counting and position, OCR for text in images, the rationales as extra training signal, temperature scaling for calibration, and a VLM with the same protocol.</p>
+<p><strong>Answer to the research question.</strong> The image is the modality that matters: it adds 14.4 points over text alone, and replacing it with a wrong image costs 23–26 points. The question adds only about 0.5 points, with or without the image. How the vectors are combined matters more than where: element-wise products add 7.1 points, while token-level cross-attention and fine-tuning the last CLIP block do not improve on late fusion. The follow-up study shows why: the cross-attention does not use the choice text to pick regions. The largest gains came from outside the fusion design: a stronger image encoder (+5.4 points) and adding the zero-shot CLIP score (+1.4 to +2.4), which together reach 64.5%. Modality dropout makes the fusion model usable without an image at no cost.</p>
 </section>
 <section id="s4">
 <h2>AI Usage Disclosure</h2>
 <p></p>
-<p>The group used generative AI tools as disclosed below and in <code>AI_USAGE.md</code>. All numbers in this report are computed by the committed notebooks from saved run outputs.</p>
+<p>The group takes full responsibility for all submitted code, numbers, figures, claims and text. AI tools were used as assistants for ideation, coding, drafting and language editing. All AI output was carefully checked by the group, and corrected or modified where it was wrong or unclear, before it was used. No number in this report was written by hand or invented: every number comes from the dataset files read by <code>01_eda.ipynb</code> or from saved run outputs (<code>Assignment3/outputs/</code>, <code>Assignment3/logs/</code>) read by <code>02_results.ipynb</code> and <code>03_analysis.ipynb</code>. Every member can explain any part of the submission. The dated usage log is in <code>AI_USAGE.md</code>.</p>
 <div class="table-scroll"><table class="numeric">
-<caption>AI usage for Assignment 3.</caption>
+<caption>AI tools used in Assignment 3.</caption>
 <thead><tr>
-<th scope="col"><strong>Field</strong></th>
-<th scope="col"><strong>Entry</strong></th>
+<th scope="col"><strong>Tool (provider)</strong></th>
+<th scope="col"><strong>Version / access</strong></th>
+<th scope="col"><strong>Uses (below)</strong></th>
 </tr></thead><tbody>
-<tr><th scope="row">Tool</th><td>Claude Code (Anthropic), model Claude Opus 5.5, with helper agents on Claude Sonnet, in the group's VS Code workspace</td></tr>
-<tr><th scope="row">Used by</th><td>Võ Thị Như Quỳnh</td></tr>
-<tr><th scope="row">Time / stage</th><td>9 November 2026: dataset search, proposal, M2 and M3</td></tr>
-<tr><th scope="row">Purpose</th><td>Coding assistance (<code>download.py</code>, <code>data_loader.py</code>, <code>features.py</code>, <code>models.py</code>, <code>train.py</code>, notebooks); running the 35 training runs; first drafts of the M2 and M3 reports, the slides and the assignment pages. The dataset and the decision to continue before a formal approval were made by the group</td></tr>
-<tr><th scope="row">Affected sections</th><td>All sections of this report; <code>Assignment3/</code>; <code>configs/a3.yaml</code></td></tr>
-<tr><th scope="row">Representative prompt</th><td>“Continue with Assignment 3 M2 and M3 now; follow the handbook and the style of Assignment 1; keep the code simple.”</td></tr>
-<tr><th scope="row">How output was verified</th><td>Every number is read from <code>metrics.json</code> and prediction files by <code>02_results.ipynb</code>; the recomputed CLIP block was checked against the full model; the group reviews code and text before submission</td></tr>
-<tr><th scope="row">Responsible member</th><td>Võ Thị Như Quỳnh</td></tr>
-<tr><th scope="row">Verification sources</th><td>A-OKVQA and CLIP papers, course slides (multimodal learning: CLIP, cross-attention), PyTorch and <code>transformers</code> documentation</td></tr>
+<tr><th scope="row">Claude (Anthropic)</th><td>Claude Opus 5.5, claude.ai</td><td>1, 2</td></tr>
+<tr><th scope="row">ChatGPT (OpenAI)</th><td>chatgpt.com</td><td>1, 2</td></tr>
+<tr><th scope="row">Claude Code (Anthropic)</th><td>Claude Opus 5.5, VS Code extension</td><td>3</td></tr>
 </tbody></table></div>
-<p>All members are able to explain every part of the submission and take responsibility for the submitted code, numbers, figures and text.</p>
+<ol><li><strong>Ideation.</strong> Stage: planning of the M1 proposal. Contribution: high-level suggestions on which baselines, fusion models and checks a multimodal study should include. Prompt: “What should a study comparing unimodal baselines with late and cross-attention fusion on a VQA dataset check?” Verification: decisions were made by the group and checked against the course handbook (Sections 26–31).</li><li><strong>Language editing.</strong> Stage: writing the notebook observations and the reports. Contribution: grammar and clarity edits on text written by the group. Prompt: “Fix the grammar and improve the clarity of this paragraph without changing its meaning or any numbers.” Verification: each edit compared with the original; edits that changed meaning or numbers were rejected.</li><li><strong>Coding and drafting for A3.</strong> Stage: M1 to M3, 9 November and 1 December 2026. Contribution: a comparison of candidate datasets against the handbook size rules (the group then chose A-OKVQA), help with the code (<code>download.py</code>, <code>data_loader.py</code>, <code>features.py</code>, <code>models.py</code>, <code>train.py</code> and the three notebooks), executing the 95 runs (35 main, 60 follow-up), and first drafts of the reports, the video script and the assignment pages. Prompt: “Check Assignment 3 more carefully, run more experiments and analyse in more depth.” Verification: the split is checked by assertions (no image in two splits); the recomputed last CLIP block matches the full model; every table was checked against the notebook outputs. The group read all code, report text and the video script carefully, corrected wrong or unsupported statements and rewrote parts in its own words. The slides were made by the group.</li></ol>
 </section>
 <section id="references">
 <h2>References</h2>

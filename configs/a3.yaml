@@ -22,3 +22,22 @@ runs:
   LateFusionNoProduct: {model: LateFusionNoProduct}
   LateFusionFineTune: {model: LateFusionFineTune}
   CrossAttentionFineTune: {model: CrossAttentionFineTune}
+
+  # ---- M3 follow-up experiments (added after the first 35 runs; same shared settings) ----
+  # analysis: the choices alone, no image and no question
+  ChoiceOnly: {model: ChoiceOnly}
+  # E6 encoder: CLIP ViT-L/14 features instead of ViT-B/32
+  L14_TextOnly: {model: TextOnly, features: l14}
+  L14_ImageOnly: {model: ImageOnly, features: l14}
+  L14_LateFusion: {model: LateFusion, features: l14}
+  L14_CrossAttention: {model: CrossAttention, features: l14}
+  # E7 training size: the same fixed random subset of the training questions for every seed
+  LateFusion_25pct: {model: LateFusion, train_fraction: 0.25}
+  LateFusion_50pct: {model: LateFusion, train_fraction: 0.5}
+  CrossAttention_25pct: {model: CrossAttention, train_fraction: 0.25}
+  CrossAttention_50pct: {model: CrossAttention, train_fraction: 0.5}
+  # E8 preprocessing: centre crop (keeps the aspect ratio) instead of squeezing to 224 x 224
+  Crop_ImageOnly: {model: ImageOnly, features: b32_crop}
+  Crop_LateFusion: {model: LateFusion, features: b32_crop}
+  # E9 missing modality: during training each question loses its image or its question with p = 0.3
+  LateFusion_ModalityDropout: {model: LateFusion, modality_dropout: 0.3}

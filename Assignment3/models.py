@@ -3,7 +3,8 @@ from torch import nn
 from transformers import CLIPModel
 
 CLIP = "openai/clip-vit-base-patch32"
-D = 512
+# sizes of the cached CLIP features; ViT-B/32 by default, set by build() for other encoders
+D, IMAGE_TOKEN, TEXT_TOKEN = 512, 768, 512
 
 def mlp(inputs, hidden=512, dropout=0.1):
     # one hidden layer, gives one score per choice
@@ -12,6 +13,15 @@ def mlp(inputs, hidden=512, dropout=0.1):
 def unit(x):
     # CLIP vectors are compared by direction, so scale them to length 1
     return nn.functional.normalize(x.float(), dim=-1)
+
+class ChoiceOnly(nn.Module):
+    # no image and no question: how much do the 4 choices alone tell?
+    def __init__(self):
+        super().__init__()
+        self.head = mlp(D)
+
+    def forward(self, batch):
+        return self.head(unit(batch["c"])).squeeze(-1)
 
 class TextOnly(nn.Module):
     # modality A: question and choice, no image
@@ -54,9 +64,10 @@ class CrossAttention(nn.Module):
     # "question answer: choice" attend to the 50 image tokens
     def __init__(self, heads=8):
         super().__init__()
-        self.text_norm = nn.LayerNorm(D)
-        self.image_norm = nn.LayerNorm(768)
-        self.image_proj = nn.Linear(768, D)
+        self.text_norm = nn.LayerNorm(TEXT_TOKEN)
+        self.text_proj = nn.Linear(TEXT_TOKEN, D) if TEXT_TOKEN != D else nn.Identity()
+        self.image_norm = nn.LayerNorm(IMAGE_TOKEN)
+        self.image_proj = nn.Linear(IMAGE_TOKEN, D)
         self.attention = nn.MultiheadAttention(D, heads, dropout=0.1, batch_first=True)
         self.norm = nn.LayerNorm(D)
         self.head = mlp(7 * D)
@@ -66,7 +77,7 @@ class CrossAttention(nn.Module):
         b, k, length, _ = tokens.shape
         image = self.image_proj(self.image_norm(batch["v_tokens"].float()))  # [B,50,512]
         image = image.repeat_interleave(k, 0)                                 # [B*4,50,512]
-        queries = self.text_norm(tokens.reshape(b * k, length, D))           # [B*4,L,512]
+        queries = self.text_proj(self.text_norm(tokens.reshape(b * k, length, -1)))  # [B*4,L,512]
         attended, _ = self.attention(queries, image, image, need_weights=False)
         attended = self.norm(queries + attended)
         keep = mask.reshape(b * k, length, 1).float()
@@ -104,7 +115,13 @@ class FineTuned(nn.Module):
         tokens, v = self.block(batch["v_before_last"])
         return self.fusion(dict(batch, v_tokens=tokens, v=v))
 
-def build(name):
+def build(name, dims=None):
+    # dims = (projection size, image token size, text token size) of the cached features
+    global D, IMAGE_TOKEN, TEXT_TOKEN
+    if dims is not None:
+        D, IMAGE_TOKEN, TEXT_TOKEN = dims
+    if name == "ChoiceOnly":
+        return ChoiceOnly()
     if name == "TextOnly":
         return TextOnly()
     if name == "ImageOnly":

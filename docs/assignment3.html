@@ -26,7 +26,7 @@
 <dl class="facts">
 <div><dt>Group</dt><dd>G-02</dd></div>
 <div><dt>Members</dt><dd>Võ Thị Như Quỳnh (2353041)<br>Mai Trung Kiên (2352641)<br>Hứa Tuệ Minh (2450018)</dd></div>
-<div><dt>Instructor</dt><dd>Lê Thành Sách</dd></div>
+<div><dt>Instructor</dt><dd>Dr. Lê Thành Sách</dd></div>
 </dl>
 </header>
 <main id="main">
@@ -46,7 +46,7 @@
 <section id="setup">
 <h2 id="section-2">Experimental setup</h2>
 <ul>
-<li>Frozen CLIP ViT-B/32 features cached once; fusion heads trained with Adam (lr 1e-3, batch 64, 20 epochs), checkpoint by validation accuracy, seeds 42-46.</li>
+<li>Frozen CLIP ViT-B/32 features (ViT-L/14 in the follow-up) cached once; fusion heads trained with Adam (lr 1e-3, batch 64, 20 epochs), checkpoint by validation accuracy, seeds 42-46.</li>
 <li>Split by image: 15,346 / 1,710 / 1,145 questions (test = official validation split).</li>
 </ul>
 </section>
@@ -62,8 +62,11 @@
 <tr><th scope="row">Late fusion</th><td>0.577 ± 0.009</td><td>0.470</td><td>0.343</td></tr>
 <tr><th scope="row">Cross-attention fusion</th><td>0.576 ± 0.007</td><td>0.470</td><td>0.345</td></tr>
 <tr><th scope="row">Cross-attention + fine-tuned last CLIP block</th><td>0.582 ± 0.009</td><td>0.472</td><td>0.323</td></tr>
+<tr><th scope="row">Late fusion, CLIP ViT-L/14 features (follow-up)</th><td>0.631 ± 0.006</td><td>0.514</td><td>0.347</td></tr>
+<tr><th scope="row">Cross-attention, CLIP ViT-L/14 features (follow-up)</th><td>0.630 ± 0.007</td><td>0.514</td><td>0.340</td></tr>
+<tr><th scope="row">Late fusion ViT-L/14 + zero-shot CLIP score (follow-up)</th><td>0.645 ± 0.009</td><td></td><td></td></tr>
 </tbody></table></div>
-<p class="meta">The image adds 14.4 points over text only; the question adds 0.5 points over image only. Full analysis on the <a href="assignment3_M3.html">M3 Final</a> page.</p>
+<p class="meta">The image adds 14.4 points over text only; the question adds 0.5 points over image only. A follow-up study (60 more runs) found that a stronger encoder (+5.4 points) and the zero-shot CLIP score (+1.4 to +2.4) help, while cross-attention still does not: its attention depends on the image, not on the choice text. Full analysis on the <a href="assignment3_M3.html">M3 Final</a> page.</p>
 </section>
 <section id="milestones">
 <h2 id="section-4">Milestones</h2>
@@ -72,19 +75,24 @@
 <tbody>
 <tr><th scope="row"><a href="assignment3_M1.html">M1 Proposal</a></th><td>18 Nov 2026</td><td>15%</td><td>Dataset proposal available; no formal decision yet.</td></tr>
 <tr><th scope="row"><a href="assignment3_M2.html">M2 Draft</a></th><td>25 Nov 2026</td><td>25%</td><td>Draft report available.</td></tr>
-<tr><th scope="row"><a href="assignment3_M3.html">M3 Final</a></th><td>2 Dec 2026</td><td>60%</td><td>Final report and slides available; video pending.</td></tr>
+<tr><th scope="row"><a href="assignment3_M3.html">M3 Final</a></th><td>2 Dec 2026</td><td>60%</td><td>Final report, slides and video available.</td></tr>
 </tbody>
 </table></div>
 <p class="meta">All deadlines: 23:59 Vietnam time.</p>
 <ul>
 <li><strong>Reports:</strong> <a href="reports/A3_M1.pdf">M1 Proposal</a>, <a href="reports/A3_M2.pdf">M2 Draft</a>, <a href="reports/A3_M3.pdf">M3 Final</a></li>
 <li><strong>Code and checkpoints:</strong> <a href="https://github.com/quin210/dl-co3133/tree/main/Assignment3">Assignment3/</a> (data, features, models, training, results notebook); checkpoints are rebuilt with the README commands</li>
-<li><strong>Slides and video:</strong> <a href="reports/A3_M3_slides.pdf">Slides (PDF)</a>; YouTube video: pending</li>
+<li><strong>Slides and video:</strong> <a href="https://docs.google.com/presentation/d/15drHgO-FAMFuo9OH5nyxrGAYHh6faYCV/edit?usp=sharing" target="_blank" rel="noopener">Slides (Google Slides)</a>; <a href="https://youtu.be/6ZLcShk94Kk" target="_blank" rel="noopener">YouTube video</a></li>
 </ul>
 </section>
 <section id="references">
 <h2 id="section-5">References</h2>
-<p class="placeholder">Pending</p>
+<p><span class="link-list">
+<a href="https://huggingface.co/datasets/HuggingFaceM4/A-OKVQA">A-OKVQA dataset</a>
+<a href="https://arxiv.org/abs/2206.01718">A-OKVQA paper</a>
+<a href="https://arxiv.org/abs/2103.00020">CLIP paper</a>
+<a href="https://cocodataset.org/">COCO</a>
+</span></p>
 </section>
 </main>
 </div>
